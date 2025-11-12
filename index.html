@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de Farmacovigilância – Prof. Márcio</title>
+<style>
+  :root{
+    --bg:#f7f7fb; --fg:#0f172a; --muted:#475569; --line:#e2e8f0; --accent:#b91c1c;
+    --card:#ffffff; --ok:#166534; --warn:#92400e; --bad:#7f1d1d;
+  }
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial}
+  body{margin:0;background:var(--bg);color:var(--fg)}
+  header{padding:16px 20px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:6}
+  header h1{margin:0;font-size:20px}
+  header .meta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  header .meta a{color:var(--accent);text-decoration:none}
+  .legal-banner{background:#fff1f2;color:#7f1d1d;border-bottom:1px solid #fecaca;padding:8px 20px;font-size:13px}
+  .wrap{max-width:1100px;margin:16px auto 80px;padding:0 16px}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .tab-btn{border:1px solid var(--line);background:var(--card);padding:10px 12px;border-radius:10px;cursor:pointer}
+  .tab-btn.active{outline:2px solid var(--accent);border-color:var(--accent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+  .col-3{grid-column:span 3}.col-4{grid-column:span 4}.col-6{grid-column:span 6}.col-8{grid-column:span 8}.col-12{grid-column:span 12}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input[type="text"],input[type="date"],input[type="time"],input[type="number"],textarea,select{
+    width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff
+  }
+  textarea{min-height:92px;resize:vertical}
+  fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  legend{padding:0 6px;color:var(--muted)}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .chip{display:inline-block;border:1px solid var(--line);padding:6px 10px;border-radius:30px}
+  .actions{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px;display:flex;gap:8px;justify-content:flex-end;z-index:5}
+  button{padding:10px 14px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer}
+  button.primary{background:var(--fg);color:#fff;border-color:var(--fg)}
+  button.ghost{background:#fff}
+  .hint{font-size:12px;color:var(--muted)}
+  .badge{padding:3px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .divider{height:1px;background:var(--line);margin:8px 0 12px}
+  .footer{padding:16px 20px;border-top:1px solid var(--line);background:#fff;color:#475569;font-size:13px}
+  .footer a{color:var(--accent);text-decoration:none}
+  .req{color:var(--accent);margin-left:4px}
+  .warn{color:var(--warn)}
+  .ok{color:var(--ok)}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99}
+  .modal .box{background:#fff;border-radius:14px;max-width:720px;padding:16px;border:1px solid var(--line)}
+  .modal h3{margin:0 0 8px 0}
+  .modal p{margin:8px 0}
+  @media (max-width:800px){.grid{grid-template-columns:repeat(6,1fr)}.col-8{grid-column:span 6}.col-6{grid-column:span 6}.col-4{grid-column:span 6}.col-3{grid-column:span 3}}
+  @media print{
+    header,.tabs,.actions,.legal-banner,.footer,.modal{display:none!important}
+    .card{border:none}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+<div class="legal-banner">
+  Uso exclusivo para <strong>treinamento acadêmico</strong>, <strong>somente mediante autorização expressa do Prof. Márcio Marques de Oliveira</strong>. Proibida reprodução não autorizada. Contato/Instagram:
+  <a href="https://instagram.com/profmarciomarx" target="_blank">@profmarciomarx</a>.
+</div>
+<header>
+  <h1>Simulador de Atendimento em Farmacovigilância</h1>
+  <div class="meta">
+    <span>Produzido por <strong>Prof. Márcio Marques de Oliveira</strong></span> •
+    <a href="https://instagram.com/profmarciomarx" target="_blank">@profmarciomarx</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabs" id="tabbar">
+    <button class="tab-btn active" data-tab="ident">Usuário do medicamento/vacina</button>
+    <button class="tab-btn" data-tab="descricao">Descrição do ocorrido</button>
+    <button class="tab-btn" data-tab="medicamentos">Medicamentos ou vacinas</button>
+    <button class="tab-btn" data-tab="info">Informação adicional</button>
+    <button class="tab-btn" data-tab="contato">Dados para contato</button>
+    <button class="tab-btn" data-tab="revisao">Revisar & Relatório</button>
+  </div>
+
+  <!-- 1) USUÁRIO -->
+  <section class="card tab" id="ident">
+    <div class="grid">
+      <div class="col-6">
+        <label>Data/Hora de Abertura<span class="req">*</span></label>
+        <input type="datetime-local" id="abertura">
+      </div>
+      <div class="col-6">
+        <label>Iniciais do usuário (ou código)<span class="req">*</span></label>
+        <input type="text" id="paciente" placeholder="ABR">
+      </div>
+      <div class="col-4">
+        <label>Sexo<span class="req">*</span></label>
+        <select id="sexo">
+          <option value="">Selecionar</option>
+          <option>Feminino</option><option>Masculino</option>
+          <option>Outro</option><option>Ignorado</option>
+        </select>
+      </div>
+      <div class="col-4">
+        <label>Data de nascimento</label>
+        <input type="date" id="dt_nasc">
+      </div>
+      <div class="col-4">
+        <label>Idade no evento</label>
+        <input type="number" id="idade" min="0" max="120" step="1" placeholder="em anos">
+      </div>
+      <div class="col-4">
+        <label>Peso (kg)</label>
+        <input type="number" id="peso" min="0" step="0.1">
+      </div>
+      <div class="col-4">
+        <label>Altura (cm)</label>
+        <input type="number" id="altura" min="0" step="0.1">
+      </div>
+      <div class="col-4">
+        <label>Gestação/Lactação</label>
+        <select id="gest_lact">
+          <option value="">Selecionar</option>
+          <option>Não</option><option>Gestante</option><option>Lactante</option><option>Ignorado</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2) DESCRIÇÃO -->
+  <section class="card tab" id="descricao" hidden>
+    <div class="grid">
+      <div class="col-4">
+        <label>Início do evento (data)<span class="req">*</span></label>
+        <input type="date" id="inicio_evento">
+      </div>
+      <div class="col-4">
+        <label>Hora (aprox.)</label>
+        <input type="time" id="hora_evento">
+      </div>
+      <div class="col-4">
+        <label>Duração</label>
+        <input type="text" id="duracao" placeholder="Ex.: 4 horas">
+      </div>
+      <div class="col-12">
+        <label>Descrição do ocorrido (narrativa)<span class="req">*</span></label>
+        <textarea id="sinais" placeholder="Descrever quadro clínico, intensidade, evolução"></textarea>
+      </div>
+      <div class="col-6">
+        <label>Desfecho</label>
+        <select id="desfecho">
+          <option value="">Selecionar</option>
+          <option>Recuperado</option><option>Recuperando</option><option>Não recuperado</option>
+          <option>Sequelas</option><option>Óbito</option><option>Ignorado</option>
+        </select>
+      </div>
+      <div class="col-6">
+        <label>Qual foi a consequência das reações? (gravidade)</label>
+        <select id="gravidade">
+          <option value="">Selecionar</option>
+          <option>Clinicamente importante</option>
+          <option>Hospitalização (novo ou prolongamento)</option>
+          <option>Ameaça à vida</option>
+          <option>Incapacidade significativa</option>
+          <option>Anomalia congênita</option>
+          <option>Óbito</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3) MEDICAMENTOS/VACINAS -->
+  <section class="card tab" id="medicamentos" hidden>
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="hint">Adicione suspeitos e concomitantes em linhas separadas.</span>
+      <button id="add-med" class="ghost" type="button">+ Adicionar medicamento/vacina</button>
+    </div>
+    <div class="divider"></div>
+    <div id="med-list"></div>
+    <template id="tpl-med">
+      <fieldset style="margin-bottom:12px">
+        <legend>Item terapêutico</legend>
+        <div class="grid">
+          <div class="col-6"><label>Nome do medicamento/vacina<span class="req">*</span></label><input type="text" data-med="nome"></div>
+          <div class="col-3"><label>Nº do lote</label><input type="text" data-med="lote"></div>
+          <div class="col-3"><label>Fabricante</label><input type="text" data-med="fabricante"></div>
+          <div class="col-4"><label>Início do uso (data)</label><input type="date" data-med="inicio"></div>
+          <div class="col-4"><label>Hora (aprox.)</label><input type="time" data-med="hora"></div>
+          <div class="col-4"><label>Indicação</label><input type="text" data-med="indicacao"></div>
+          <div class="col-4"><label>Dose/Concentração</label><input type="text" data-med="dose" placeholder="ex.: 500 mg 8/8h"></div>
+          <div class="col-4"><label>Ação sobre o medicamento</label>
+            <select data-med="acao">
+              <option value="">Selecionar</option><option>Sem alteração</option><option>Suspenso</option><option>Dose reduzida</option><option>Substituído</option>
+            </select>
+          </div>
+          <div class="col-4"><label>Suspeito ou concomitante?</label>
+            <select data-med="tipo">
+              <option>Suspeito</option><option>Concomitante</option>
+            </select>
+          </div>
+          <div class="col-12"><label>Observações</label><textarea data-med="obs"></textarea></div>
+          <div class="col-12"><button type="button" class="remove-med">Remover</button></div>
+        </div>
+      </fieldset>
+    </template>
+  </section>
+
+  <!-- 4) INFORMAÇÃO ADICIONAL -->
+  <section class="card tab" id="info" hidden>
+    <div class="grid">
+      <div class="col-12">
+        <label>Doenças prévias/atuais</label>
+        <textarea id="comorbidades" placeholder="Hipertensão, DM2, asma..."></textarea>
+      </div>
+      <div class="col-12">
+        <label>Alergias específicas</label>
+        <textarea id="alergias_especificas" placeholder="Penicilinas, AINEs, látex..."></textarea>
+      </div>
+      <div class="col-12">
+        <label>Possível causador da reação (se houver)</label>
+        <textarea id="possivel_causador" placeholder="Hipótese do notificante"></textarea>
+      </div>
+      <div class="col-12">
+        <label>Exames relevantes</label>
+        <textarea id="exames"></textarea>
+      </div>
+      <div class="col-12">
+        <label>Observações</label>
+        <textarea id="obs_gravidade"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5) CONTATO -->
+  <section class="card tab" id="contato" hidden>
+    <div class="grid">
+      <div class="col-6"><label>Nome do relator<span class="req">*</span></label><input type="text" id="relator_nome"></div>
+      <div class="col-6"><label>Profissão</label><input type="text" id="relator_profissao" placeholder="Farmacêutico, Médico, Acadêmico…"></div>
+      <div class="col-6"><label>E-mail</label><input type="text" id="relator_email" placeholder="email@dominio.com"></div>
+      <div class="col-6"><label>Telefone</label><input type="text" id="relator_tel" placeholder="(62) 9 9999-9999"></div>
+      <div class="col-6">
+        <label>Autoriza contato?</label>
+        <select id="autoriza"><option value="">Selecionar</option><option>Sim</option><option>Não</option></select>
+      </div>
+      <div class="col-6"><label>Entrevistador</label><input type="text" id="entrevistador" placeholder="Quem conduziu a entrevista"></div>
+      <div class="col-6"><label>Entrevistado</label><input type="text" id="entrevistado" placeholder="Pessoa entrevistada"></div>
+      <div class="col-12"><label>Resumo livre do relator</label><textarea id="relator_resumo"></textarea></div>
+    </div>
+  </section>
+
+  <!-- 6) REVISÃO & RELATÓRIO -->
+  <section class="card tab" id="revisao" hidden>
+    <div class="row">
+      <span class="badge" id="status-autosave">Autosave ativo</span>
+      <span class="badge">Obrigatórios faltando: <span id="faltantes">0</span></span>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <p class="hint">Salvar/Carregar JSON, limpar formulário, ou gerar o Relatório (impressão/PDF). O sistema impede o relatório sem os campos mínimos.</p>
+      <div class="row" style="margin:8px 0 14px">
+        <button id="btn-save" class="ghost" type="button">Salvar (JSON)</button>
+        <input id="file-load" type="file" accept=".json" hidden>
+        <button id="btn-load" class="ghost" type="button">Carregar (JSON)</button>
+        <button id="btn-clear" type="button">Limpar tudo</button>
+        <button id="btn-report" class="primary" type="button">Gerar Relatório</button>
+        <button id="btn-pdf-nomes" class="ghost" type="button">Salvar PDF (com nomes)</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="actions">
+  <button class="ghost" id="prev" type="button">Anterior</button>
+  <button class="primary" id="next" type="button">Próxima</button>
+</div>
+
+<footer class="footer">
+  <div>
+    <strong>Aviso legal:</strong> Ferramenta educacional para <strong>treinamento em farmacovigilância</strong>, não substitui sistemas institucionais oficiais. 
+    Uso permitido apenas com a autorização do <strong>Prof. Márcio Marques de Oliveira</strong>. 
+    Direitos reservados. Contato/Instagram: <a href="https://instagram.com/profmarciomarx" target="_blank">@profmarciomarx</a>.
+  </div>
+</footer>
+
+<!-- Modal de Termo de Uso -->
+<div id="modal-termo" class="modal" style="display:none">
+  <div class="box">
+    <h3>Termo de Uso – Simulador de Farmacovigilância</h3>
+    <p>Esta ferramenta é destinada exclusivamente a <strong>práticas acadêmicas</strong> sob supervisão e <strong>autorização do Prof. Márcio Marques de Oliveira</strong>. 
+    É vedada sua reprodução, distribuição ou uso fora do contexto didático autorizado. O simulador não substitui plataformas oficiais de notificação nem configura aconselhamento clínico.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <input type="checkbox" id="aceite_termo"> Declaro que li e aceito o Termo de Uso.
+    </label>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button id="fechar-termo" class="primary" disabled type="button">Prosseguir</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  function printInIframe(html){
+    const iframe = document.createElement('iframe');
+    iframe.style.position='fixed'; iframe.style.right='0'; iframe.style.bottom='0';
+    iframe.style.width='0'; iframe.style.height='0'; iframe.style.border='0';
+    iframe.setAttribute('aria-hidden','true');
+    document.body.appendChild(iframe);
+    iframe.onload = () => {
+      try { iframe.contentWindow.focus(); iframe.contentWindow.print(); }
+      catch(e){ alert('Seu navegador bloqueou a impressão. Use Ctrl/Cmd+P.'); }
+      setTimeout(()=>{ document.body.removeChild(iframe); }, 2000);
+    };
+    const doc = iframe.contentWindow.document; doc.open(); doc.write(html); doc.close();
+  }
+
+  const tabs = [...document.querySelectorAll('.tab')];
+  const buttons = [...document.querySelectorAll('.tab-btn')];
+  let idx = 0;
+  function show(i){
+    idx = Math.max(0, Math.min(i, tabs.length-1));
+    tabs.forEach((t,k)=>t.hidden = k!==idx);
+    buttons.forEach((b,k)=>b.classList.toggle('active',k===idx));
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+
+  const fields = [
+    'abertura','paciente','sexo','dt_nasc','idade','peso','altura','gest_lact',
+    'inicio_evento','hora_evento','duracao','sinais','desfecho','gravidade',
+    'comorbidades','alergias_especificas','possivel_causador','exames','obs_gravidade',
+    'relator_nome','relator_profissao','relator_email','relator_tel','autoriza','entrevistador','entrevistado','relator_resumo'
+  ];
+  function save(){
+    const obj = {};
+    fields.forEach(id=>{ const el=document.getElementById(id); if(el) obj[id]=el.value; });
+    obj.meds = readMeds();
+    localStorage.setItem('fv_case', JSON.stringify(obj));
+    const st = document.getElementById('status-autosave');
+    if(st) st.textContent = 'Autosave em '+new Date().toLocaleTimeString();
+  }
+  function loadFrom(obj){
+    fields.forEach(id=>{ const el=document.getElementById(id); if(el && obj[id]!==undefined) el.value=obj[id]; });
+    if(obj.meds) restoreMeds(obj.meds);
+  }
+  function load(){
+    const raw = localStorage.getItem('fv_case'); if(!raw) return;
+    try{ loadFrom(JSON.parse(raw)); }catch(e){}
+  }
+  document.addEventListener('input', save);
+
+  const medList = document.getElementById('med-list');
+  const tplMed = document.getElementById('tpl-med');
+  function addMed(item){
+    const node = tplMed.content.cloneNode(true);
+    if(item){
+      node.querySelectorAll('[data-med]').forEach(el=>{
+        const k = el.getAttribute('data-med'); el.value = item[k]||'';
+      });
+    }
+    const fieldset = node.querySelector('fieldset');
+    fieldset.querySelector('.remove-med').onclick = ()=>fieldset.remove();
+    medList.appendChild(node);
+  }
+  function readMeds(){
+    const rows = [];
+    medList.querySelectorAll('fieldset').forEach(fs=>{
+      const it = {};
+      fs.querySelectorAll('[data-med]').forEach(el=>{ it[el.getAttribute('data-med')] = el.value; });
+      rows.push(it);
+    });
+    return rows;
+  }
+  function restoreMeds(arr){
+    medList.innerHTML='';
+    (arr||[]).forEach(addMed);
+  }
+  document.getElementById('add-med').onclick = ()=>addMed();
+
+  function faltantes(){
+    let miss = 0;
+    const iniciais = (document.getElementById('paciente')?.value||'').trim();
+    const sexo = (document.getElementById('sexo')?.value||'').trim();
+    const dt_nasc = (document.getElementById('dt_nasc')?.value||'').trim();
+    const idade = (document.getElementById('idade')?.value||'').trim();
+    const inicio_evt = (document.getElementById('inicio_evento')?.value||'').trim();
+    const narrativa = (document.getElementById('sinais')?.value||'').trim();
+    if(!iniciais) miss++;
+    if(!sexo) miss++;
+    if(!(dt_nasc || idade)) miss++;
+    if(!inicio_evt) miss++;
+    if(!narrativa) miss++;
+    let temSuspeito = false;
+    medList.querySelectorAll('fieldset').forEach(fs=>{
+      const nome = fs.querySelector('[data-med="nome"]')?.value?.trim();
+      const tipo = fs.querySelector('[data-med="tipo"]')?.value?.trim();
+      if(nome && (tipo||'Suspeito') === 'Suspeito') temSuspeito = true;
+    });
+    if(!temSuspeito) miss++;
+    const f=document.getElementById('faltantes'); if(f) f.textContent = miss;
+  }
+  setInterval(faltantes, 700);
+
+  function line(label, value){ return value?`<p><strong>${label}:</strong> ${value}</p>`:''; }
+  function buildReportHTML(includeNames){
+    const obj = JSON.parse(localStorage.getItem('fv_case')||'{}');
+    const entrevistador = obj.entrevistador || obj.relator_nome || '';
+    const entrevistado = obj.entrevistado || obj.paciente || '';
+    const headerNames = includeNames ? `<div class="sub">Entrevistador: <strong>${entrevistador||'-'}</strong> — Entrevistado: <strong>${entrevistado||'-'}</strong></div>` : '';
+    const meds = (obj.meds||[]).map((m,i)=>`<p><strong>${i+1})</strong> ${m.tipo||'—'} — ${m.nome||'-'} ${m.dose?(' | '+m.dose):''} ${m.indicacao?(' | Indicação: '+m.indicacao):''} ${m.acao?(' | Ação: '+m.acao):''} ${m.lote?(' | Lote: '+m.lote):''} ${m.fabricante?(' | Fabricante: '+m.fabricante):''} ${m.inicio?(' | Início: '+m.inicio):''} ${m.hora?(' '+m.hora):''} ${m.obs?(' | Obs: '+m.obs):''}</p>`).join('');
+    return `
+    <html lang="pt-BR"><head><meta charset="utf-8">
+    <title>Relatorio_Farmacovigilancia</title>
+    <style>
+      @page{ margin: 20mm 16mm; }
+      body{font-family:Arial,Helvetica,sans-serif;margin:0;line-height:1.35}
+      header.report{position:fixed;top:0;left:0;right:0;padding:8px 0 6px 0;border-bottom:1px solid #ddd;text-align:center}
+      header.report .title{font-size:16px;font-weight:700}
+      header.report .sub{font-size:12px;color:#555;margin-top:2px}
+      footer.report{position:fixed;bottom:0;left:0;right:0;border-top:1px solid #ddd;font-size:12px;color:#555;display:flex;justify-content:space-between;padding:6px 0}
+      .pagenum:after{counter-increment: page; content: counter(page);}
+      .container{padding:22mm 16mm 16mm 16mm;}
+      h2{font-size:16px;margin:18px 0 8px 0;border-bottom:1px solid #ddd;padding-bottom:4px}
+      p{margin:4px 0}
+      .note{background:#fff7ed;border:1px solid #fed7aa;padding:8px;border-radius:8px;margin-top:8px;font-size:13px}
+    </style></head>
+    <body>
+      <header class="report">
+        <div class="title">Relatório de Farmacovigilância – Simulação</div>
+        <div class="sub">Prof. Márcio Marques de Oliveira — Instagram: @profmarciomarx — Gerado em ${new Date().toLocaleString()}</div>
+        ${headerNames}
+      </header>
+      <div class="container">
+      <div class="note"><strong>Aviso legal:</strong> Relatório gerado por ferramenta educacional de treinamento. Não substitui notificações oficiais.</div>
+
+      <h2>1) Usuário do medicamento/vacina</h2>
+      ${line('Iniciais/código', obj.paciente)}
+      ${line('Sexo', obj.sexo)}
+      ${line('Data de nascimento', obj.dt_nasc)}
+      ${line('Idade no evento', obj.idade)}
+      ${line('Peso (kg)', obj.peso)}
+      ${line('Altura (cm)', obj.altura)}
+      ${line('Gestação/Lactação', obj.gest_lact)}
+
+      <h2>2) Descrição do ocorrido</h2>
+      ${line('Início do evento', obj.inicio_evento)}
+      ${line('Hora (aprox.)', obj.hora_evento)}
+      ${line('Duração', obj.duracao)}
+      ${line('Narrativa', obj.sinais)}
+      ${line('Desfecho', obj.desfecho)}
+      ${line('Consequência/gravidade', obj.gravidade)}
+
+      <h2>3) Medicamentos ou vacinas</h2>
+      ${meds || '<p>—</p>'}
+
+      <h2>4) Informação adicional</h2>
+      ${line('Doenças prévias/atuais', obj.comorbidades)}
+      ${line('Alergias específicas', obj.alergias_especificas)}
+      ${line('Possível causador da reação', obj.possivel_causador)}
+      ${line('Exames relevantes', obj.exames)}
+      ${line('Observações', obj.obs_gravidade)}
+
+      <h2>5) Dados para contato</h2>
+      ${line('Nome do relator', obj.relator_nome)}
+      ${line('Profissão', obj.relator_profissao)}
+      ${line('E-mail', obj.relator_email)}
+      ${line('Telefone', obj.relator_tel)}
+      ${line('Autoriza contato?', obj.autoriza)}
+      ${line('Entrevistador', obj.entrevistador)}
+      ${line('Entrevistado', obj.entrevistado)}
+      ${line('Resumo livre do relator', obj.relator_resumo)}
+      </div>
+
+      <footer class="report">
+        <div>Simulador de Farmacovigilância – Prof. Márcio</div>
+        <div>Página <span class="pagenum"></span></div>
+      </footer>
+    </body></html>`;
+  }
+  function canReport(){
+    const iniciais = (document.getElementById('paciente')?.value||'').trim();
+    const sexo = (document.getElementById('sexo')?.value||'').trim();
+    const dt_nasc = (document.getElementById('dt_nasc')?.value||'').trim();
+    const idade = (document.getElementById('idade')?.value||'').trim();
+    const inicio_evt = (document.getElementById('inicio_evento')?.value||'').trim();
+    const narrativa = (document.getElementById('sinais')?.value||'').trim();
+    let temSuspeito = false;
+    document.querySelectorAll('#med-list fieldset').forEach(fs=>{
+      const nome = fs.querySelector('[data-med="nome"]')?.value?.trim();
+      const tipo = fs.querySelector('[data-med="tipo"]')?.value?.trim();
+      if(nome && (tipo||'Suspeito') === 'Suspeito') temSuspeito = true;
+    });
+    if(!iniciais || !sexo || !(dt_nasc||idade) || !inicio_evt || !narrativa || !temSuspeito){
+      alert('Campos mínimos: iniciais, sexo, (data de nasc. ou idade), início do evento, narrativa e pelo menos 1 medicamento suspeito com nome.');
+      return false;
+    }
+    return true;
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    buttons.forEach((b,k)=>b.addEventListener('click',()=>show(k)));
+    document.getElementById('prev').onclick=()=>show(idx-1);
+    document.getElementById('next').onclick=()=>show(idx+1);
+    show(0);
+    load();
+
+    document.getElementById('btn-save').onclick = ()=>{
+      const data = localStorage.getItem('fv_case') || '{}';
+      const blob = new Blob([data], {type:'application/json'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='caso_farmacovigilancia_profmarciomarx.json'; a.click();
+    };
+    document.getElementById('btn-load').onclick = ()=>document.getElementById('file-load').click();
+    document.getElementById('file-load').addEventListener('change', (e)=>{
+      const file=e.target.files[0]; if(!file) return;
+      const fr=new FileReader();
+      fr.onload=ev=>{
+        try{ const obj=JSON.parse(ev.target.result); loadFrom(obj); save(); alert('Caso carregado com sucesso.'); }
+        catch(err){ alert('Arquivo inválido.'); }
+      };
+      fr.readAsText(file);
+    });
+    document.getElementById('btn-clear').onclick = ()=>{
+      if(confirm('Limpar todos os campos?')){ localStorage.removeItem('fv_case'); location.reload(); }
+    };
+    document.getElementById('btn-report').onclick = ()=>{ if(!canReport()) return; save(); printInIframe(buildReportHTML(false)); };
+    document.getElementById('btn-pdf-nomes').onclick = ()=>{ if(!canReport()) return; save(); printInIframe(buildReportHTML(true)); };
+  });
+
+  // Termo de uso
+  (function initTermo(){
+    const modal = document.getElementById('modal-termo');
+    const chk = document.getElementById('aceite_termo');
+    const btn = document.getElementById('fechar-termo');
+    const ok = localStorage.getItem('fv_termo_ok');
+    if(!ok){ modal.style.display='flex'; }
+    if(chk && btn){
+      chk.addEventListener('change', ()=>{ btn.disabled = !chk.checked; });
+      btn.addEventListener('click', ()=>{
+        localStorage.setItem('fv_termo_ok','1');
+        modal.style.display='none';
+      });
+    }
+  })();
+})();</script>
+</body>
+</html>
