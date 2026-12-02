@@ -69,7 +69,7 @@
   </div>
 </header>
 
-<div class="wrap">
+<form class="wrap" autocomplete="off">
   <div class="tabs" id="tabbar">
     <button class="tab-btn active" data-tab="ident">Usuário do medicamento/vacina</button>
     <button class="tab-btn" data-tab="descricao">Descrição do ocorrido</button>
@@ -88,7 +88,7 @@
       </div>
       <div class="col-6">
         <label>Iniciais do usuário (ou código)<span class="req">*</span></label>
-        <input type="text" id="paciente" placeholder="ABR">
+        <input type="text" id="paciente" placeholder="Iniciais ou código">
       </div>
       <div class="col-4">
         <label>Sexo<span class="req">*</span></label>
@@ -248,12 +248,11 @@
   <!-- 6) REVISÃO & RELATÓRIO -->
   <section class="card tab" id="revisao" hidden>
     <div class="row">
-      <span class="badge" id="status-autosave">Autosave ativo</span>
       <span class="badge">Obrigatórios faltando: <span id="faltantes">0</span></span>
     </div>
     <div class="divider"></div>
     <div>
-      <p class="hint">Salvar/Carregar JSON, limpar formulário, ou gerar o Relatório (impressão/PDF). O sistema impede o relatório sem os campos mínimos.</p>
+      <p class="hint">Salve o caso em JSON antes de fechar ou recarregar a página. Para continuar depois, use Carregar (JSON). O relatório exige o preenchimento dos campos mínimos.</p>
       <div class="row" style="margin:8px 0 14px">
         <button id="btn-save" class="ghost" type="button">Salvar (JSON)</button>
         <input id="file-load" type="file" accept=".json" hidden>
@@ -264,7 +263,7 @@
       </div>
     </div>
   </section>
-</div>
+</form>
 
 <div class="actions">
   <button class="ghost" id="prev" type="button">Anterior</button>
@@ -326,23 +325,24 @@
     'comorbidades','alergias_especificas','possivel_causador','exames','obs_gravidade',
     'relator_nome','relator_profissao','relator_email','relator_tel','autoriza','entrevistador','entrevistado','relator_resumo'
   ];
-  function save(){
-    const obj = {};
-    fields.forEach(id=>{ const el=document.getElementById(id); if(el) obj[id]=el.value; });
-    obj.meds = readMeds();
-    localStorage.setItem('fv_case', JSON.stringify(obj));
-    const st = document.getElementById('status-autosave');
-    if(st) st.textContent = 'Autosave em '+new Date().toLocaleTimeString();
+  const caseForm = document.querySelector('form.wrap');
+  function readCase(){
+    const data = {};
+    fields.forEach(id => { data[id] = document.getElementById(id).value; });
+    data.meds = readMeds();
+    return data;
   }
-  function loadFrom(obj){
-    fields.forEach(id=>{ const el=document.getElementById(id); if(el && obj[id]!==undefined) el.value=obj[id]; });
-    if(obj.meds) restoreMeds(obj.meds);
+  function loadFrom(data){
+    caseForm.reset();
+    fields.forEach(id => {
+      const value = data[id];
+      if(typeof value === 'string' || typeof value === 'number'){
+        document.getElementById(id).value = value;
+      }
+    });
+    restoreMeds(data.meds);
+    faltantes();
   }
-  function load(){
-    const raw = localStorage.getItem('fv_case'); if(!raw) return;
-    try{ loadFrom(JSON.parse(raw)); }catch(e){}
-  }
-  document.addEventListener('input', save);
 
   const medList = document.getElementById('med-list');
   const tplMed = document.getElementById('tpl-med');
@@ -398,7 +398,7 @@
 
   function line(label, value){ return value?`<p><strong>${label}:</strong> ${value}</p>`:''; }
   function buildReportHTML(includeNames){
-    const obj = JSON.parse(localStorage.getItem('fv_case')||'{}');
+    const obj = readCase();
     const entrevistador = obj.entrevistador || obj.relator_nome || '';
     const entrevistado = obj.entrevistado || obj.paciente || '';
     const headerNames = includeNames ? `<div class="sub">Entrevistador: <strong>${entrevistador||'-'}</strong> — Entrevistado: <strong>${entrevistado||'-'}</strong></div>` : '';
@@ -497,10 +497,14 @@
     document.getElementById('prev').onclick=()=>show(idx-1);
     document.getElementById('next').onclick=()=>show(idx+1);
     show(0);
-    load();
+    loadFrom({});
+    caseForm.addEventListener('submit', event => event.preventDefault());
+    window.addEventListener('pageshow', event => {
+      if(event.persisted){ loadFrom({}); show(0); }
+    });
 
     document.getElementById('btn-save').onclick = ()=>{
-      const data = localStorage.getItem('fv_case') || '{}';
+      const data = JSON.stringify(readCase());
       const blob = new Blob([data], {type:'application/json'});
       const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='caso_farmacovigilancia_profmarciomarx.json'; a.click();
     };
@@ -509,16 +513,25 @@
       const file=e.target.files[0]; if(!file) return;
       const fr=new FileReader();
       fr.onload=ev=>{
-        try{ const obj=JSON.parse(ev.target.result); loadFrom(obj); save(); alert('Caso carregado com sucesso.'); }
+        try{
+          const data = JSON.parse(ev.target.result);
+          if(!data || typeof data !== 'object' || Array.isArray(data) ||
+            (data.meds !== undefined && (!Array.isArray(data.meds) ||
+              data.meds.some(item => !item || typeof item !== 'object' || Array.isArray(item))))){
+            throw new Error('Estrutura de caso inválida');
+          }
+          loadFrom(data);
+          alert('Caso carregado com sucesso.');
+        }
         catch(err){ alert('Arquivo inválido.'); }
       };
       fr.readAsText(file);
     });
     document.getElementById('btn-clear').onclick = ()=>{
-      if(confirm('Limpar todos os campos?')){ localStorage.removeItem('fv_case'); location.reload(); }
+      if(confirm('Limpar todos os campos?')){ loadFrom({}); show(0); }
     };
-    document.getElementById('btn-report').onclick = ()=>{ if(!canReport()) return; save(); printInIframe(buildReportHTML(false)); };
-    document.getElementById('btn-pdf-nomes').onclick = ()=>{ if(!canReport()) return; save(); printInIframe(buildReportHTML(true)); };
+    document.getElementById('btn-report').onclick = ()=>{ if(!canReport()) return; printInIframe(buildReportHTML(false)); };
+    document.getElementById('btn-pdf-nomes').onclick = ()=>{ if(!canReport()) return; printInIframe(buildReportHTML(true)); };
   });
 
   // Termo de uso
